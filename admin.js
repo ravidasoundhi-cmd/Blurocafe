@@ -283,4 +283,38 @@ async function load() {
   if (!C) { $("#adminApp").innerHTML = '<p class="loading">Content could not be loaded.</p>'; return; }
   render();
 }
-load();
+
+/* --- Admin login gate --- */
+const ADMIN_ID = "BluroaAdmin";
+const ADMIN_HASH = "8d114a31b20d732ae390a32c25d4e29e35fc46de64ddb99ae6bc0a9c395f0ad6";
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function showLogin(error) {
+  $("#adminApp").innerHTML = `
+  <div class="admin-card" style="max-width:420px;margin:40px auto">
+    <h2>Admin Login</h2>
+    <p class="small">Enter your admin ID and password to open the Bluroa Café admin panel.</p>
+    ${error ? '<p class="small" style="color:#b00020"><strong>' + error + '</strong></p>' : ''}
+    <div class="admin-grid">
+      <label>Admin ID<input id="loginId" autocomplete="username" placeholder="Admin ID"></label>
+      <label>Password<input id="loginPass" type="password" autocomplete="current-password" placeholder="Password"></label>
+    </div>
+    <div class="admin-actions"><button class="btn btn-navy" id="btnLogin">Login</button></div>
+  </div>`;
+  const tryLogin = async () => {
+    const id = $("#loginId").value.trim();
+    const pass = $("#loginPass").value;
+    const hash = await sha256Hex(id + ":" + pass);
+    if (id === ADMIN_ID && hash === ADMIN_HASH) {
+      sessionStorage.setItem("bluroa-admin-auth", "1");
+      load();
+    } else {
+      showLogin("Incorrect ID or password. Please try again.");
+    }
+  };
+  $("#btnLogin").onclick = tryLogin;
+  $("#loginPass").addEventListener("keydown", e => { if (e.key === "Enter") tryLogin(); });
+}
+if (sessionStorage.getItem("bluroa-admin-auth") === "1") { load(); } else { showLogin(); }

@@ -13,7 +13,7 @@
 <body class="admin-body">
 <header class="header">
   <a class="brand" href="index.html"><img src="assets/logo.svg" alt="Bluroa Café logo" class="brand-logo"><span class="brand-text">BLUROA <small>ADMIN</small></span></a>
-  <div class="header-actions"><a class="btn btn-outline btn-sm" href="index.html">View website</a></div>
+  <div class="header-actions"><a class="btn btn-outline btn-sm" href="index.html">View website</a> <button class="btn btn-outline btn-sm" onclick="sessionStorage.removeItem('bluroa-admin-auth');location.reload()">Logout</button></div>
 </header>
 <main class="admin-wrap" id="adminApp"><p class="loading">Loading admin…</p></main>
 <script src="admin.js"></script>
