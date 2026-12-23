@@ -100,3 +100,4 @@ sending stays off until a WhatsApp Business provider is connected.
 - QR images on the Admin QR page are generated via api.qrserver.com; the printed
   sheet already delivered remains valid. Menu photos are stock URLs — replace with
   real photography in Admin → Menu Editor.
+<!-- Cloudflare Workers Builds deploy trigger -->
