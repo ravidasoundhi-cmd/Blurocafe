@@ -1,0 +1,22 @@
+name = "bluroa-cafe-app"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Static frontend is embedded via text import (src/app.html)
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bluroa-cafe"
+database_id = "5947e2d7-f0f1-4e01-8703-d3ecd34bacb4"   # from: wrangler d1 create bluroa-cafe
+
+# Daily 00:30 UTC (06:00 IST): aggregates, points expiry, low-stock alerts
+[triggers]
+crons = ["30 0 * * *"]
+
+# Custom domain — uncomment AFTER staging (workers.dev) is verified,
+# and remove the "Bluroa app order redirect" Redirect Rule at the same time.
+# routes = [{ pattern = "order.bluroacafe.com", custom_domain = true }]

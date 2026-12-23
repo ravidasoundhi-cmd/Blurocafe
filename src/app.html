@@ -1,0 +1,345 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bluroa Café App</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0A2540">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0A2540;--ivory:#FAF6EE;--gold:#C9A227;--ink:#1c2b3a;--mut:#6b7a89;--ok:#1e7d4f;--warn:#b7791f;--bad:#b3261e;--card:#fff;--line:#e7dfd0}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--ivory);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+header img{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);object-fit:cover}
+header h1{font-family:"Playfair Display",serif;margin:0;font-size:22px}header small{color:#cfd9e4}
+header .sp{flex:1}button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 14px;background:var(--navy);color:#fff;font-weight:600}
+button.gold{background:var(--gold);color:#231a00}button.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+button.sm{padding:5px 10px;font-size:13px}button:disabled{opacity:.5}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:68px;z-index:19}
+nav button{background:var(--ivory);color:var(--navy);white-space:nowrap}nav button.on{background:var(--navy);color:#fff}
+main{max-width:1100px;margin:auto;padding:16px} .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.item img{width:100%;height:150px;object-fit:cover;border-radius:12px;background:#eee}
+.item h3{margin:8px 0 2px;font-size:16px}.price{color:var(--navy);font-weight:700}.mut{color:var(--mut);font-size:13px}
+.veg{display:inline-block;width:12px;height:12px;border:2px solid var(--ok);border-radius:3px;vertical-align:middle}.veg:after{content:"";display:block;width:6px;height:6px;background:var(--ok);border-radius:50%;margin:1px}
+input,select,textarea{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;margin:4px 0 10px;background:#fff}
+label{font-size:13px;font-weight:600;color:var(--mut)} .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;background:#eef2f7;font-size:12px;font-weight:600}
+.badge.hot{background:#fde8e8;color:var(--bad)}.badge.warm{background:#fdf3d7;color:var(--warn)}.badge.good{background:#e2f2e8;color:var(--ok)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:60;max-width:92vw;text-align:center}
+#modal{position:fixed;inset:0;background:rgba(10,37,64,.55);display:none;z-index:50;overflow:auto;padding:18px}
+#modal .box{background:#fff;border-radius:18px;max-width:640px;margin:30px auto;padding:20px}
+.cartbar{position:fixed;bottom:0;left:0;right:0;background:var(--navy);color:#fff;padding:14px 18px;display:none;justify-content:space-between;align-items:center;z-index:30}
+h2{font-family:"Playfair Display",serif;color:var(--navy)} .err{color:var(--bad);font-weight:600}
+.qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}.qrgrid .card{text-align:center}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff}}
+</style></head><body>
+<header><img id="logo" alt="Bluroa Café" src="data:image/jpeg;base64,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"><div><h1>Bluroa Café</h1><small id="outlet">Santorini-inspired café</small></div>
+<div class="sp"></div><span id="who" class="mut" style="color:#cfd9e4"></span>
+<button class="ghost sm" id="langBtn" onclick="toggleLang()">हिन्दी</button>
+<button class="gold sm" id="logoutBtn" style="display:none" onclick="logout()">Logout</button></header>
+<nav id="nav" style="display:none"></nav>
+<main id="app">Loading…</main>
+<div class="cartbar" id="cartbar"><span id="cartinfo"></span><button class="gold" onclick="showCart()">View cart</button></div>
+<div id="modal"><div class="box" id="modalbox"></div></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+let S={token:localStorage.getItem('bluroa_token')||'',user:null,rights:{},menu:null,cart:{},lang:localStorage.getItem('bluroa_lang')||'en',
+ table:new URLSearchParams(location.search).get('table'),view:null,poll:null,lastOrderCount:-1};
+const HI={order:'ऑर्डर करें',menu:'मेन्यू',search:'खोजें…',add:'जोड़ें',soldout:'उपलब्ध नहीं',cart:'कार्ट',checkout:'चेकआउट',mobile:'मोबाइल नंबर',name:'आपका नाम',place:'ऑर्डर दें',paycounter:'काउंटर पर भुगतान',paytab:'टैब में जोड़ें (बाद में भुगतान)',yourtable:'आपकी टेबल',takeaway:'टेकअवे',coupon:'कूपन कोड',points:'पॉइंट्स इस्तेमाल करें'};
+const t=k=>S.lang==='hi'?(HI[k]||k):({order:'Order',menu:'Menu',search:'Search…',add:'Add',soldout:'Sold out',cart:'Cart',checkout:'Checkout',mobile:'Mobile number',name:'Your name',place:'Place order',paycounter:'Pay at counter',paytab:'Add to tab (pay later)',yourtable:'Your table',takeaway:'Takeaway',coupon:'Coupon code',points:'Redeem points'}[k]||k);
+function toast(m){const e=$('#toast');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',4200)}
+function modal(html){$('#modalbox').innerHTML=html+'<div style="text-align:right;margin-top:14px"><button class="ghost" onclick="closeModal()">Close</button></div>';$('#modal').style.display='block'}
+function closeModal(){$('#modal').style.display='none'}
+async function api(path,opt={}){const r=await fetch(path,{method:opt.method||'GET',headers:{'content-type':'application/json',...(S.token?{authorization:'Bearer '+S.token}:{})},body:opt.body?JSON.stringify(opt.body):undefined});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Error '+r.status));return d}
+function toggleLang(){S.lang=S.lang==='hi'?'en':'hi';localStorage.setItem('bluroa_lang',S.lang);$('#langBtn').textContent=S.lang==='hi'?'English':'हिन्दी';render()}
+const can=(m,l=1)=>S.user&&(S.user.role==='owner'||(S.rights[m]||0)>=l);
+
+/* ---------- customer ---------- */
+async function loadMenu(){S.menu=await api('/api/menu');$('#outlet').textContent=S.menu.cafe.outlet||'Santorini-inspired café'}
+function tableLabel(){return S.table&&S.table!=='takeaway'?t('yourtable')+': Table '+S.table:t('takeaway')}
+function customerView(){
+ const cats=S.menu.categories,items=S.menu.items;
+ $('#app').innerHTML=`<div class="card"><h2 style="margin:0">${esc(S.menu.cafe.banner||'Escape the Ordinary')}</h2>
+ ${S.menu.cafe.offer?'<p>'+esc(S.menu.cafe.offer)+'</p>':''}${S.menu.cafe.event?'<p>'+esc(S.menu.cafe.event)+'</p>':''}
+ <div class="row"><div><label>${t('yourtable')}</label><select id="tbl" onchange="S.table=this.value;render()">
+ ${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${String(S.table)==n?'selected':''}>Table ${n}</option>`).join('')}
+ <option value="takeaway" ${S.table==='takeaway'?'selected':''}>${t('takeaway')}</option></select></div>
+ <div><label>${t('search')}</label><input id="q" placeholder="${t('search')}" oninput="filterMenu()"></div></div>
+ <p class="mut">${tableLabel()} · ${t('paycounter')} (UPI / card / cash)</p></div>
+ ${cats.map(c=>`<h2>${esc(S.lang==='hi'&&c.name_hi?c.name_hi:c.name)}</h2><div class="grid" id="cat-${c.id}">
+ ${items.filter(i=>i.category===c.id).map(i=>`<div class="card item" data-name="${esc(i.name.toLowerCase())}">
+ <img loading="lazy" src="${esc(i.image)}" alt="${esc(i.name)}"><h3><span class="veg"></span> ${esc(S.lang==='hi'&&i.name_hi?i.name_hi:i.name)}</h3>
+ <div class="mut">${esc(i.description||'')}</div><div class="row" style="margin-top:8px"><span class="price">${rs(i.price)}</span>
+ ${i.available?`<button class="sm" onclick="addCart('${i.id}')">${t('add')} ${S.cart[i.id]?'('+S.cart[i.id].qty+')':''}</button>`:`<span class="badge hot">${t('soldout')}</span>`}
+ </div></div>`).join('')}</div>`).join('')}`;
+ updateCartBar();
+}
+function filterMenu(){const q=$('#q').value.toLowerCase();document.querySelectorAll('.item').forEach(e=>e.style.display=e.dataset.name.includes(q)?'':'none')}
+function addCart(id){const i=S.menu.items.find(x=>x.id===id);S.cart[id]=S.cart[id]||{...i,qty:0,notes:''};S.cart[id].qty++;render()}
+function cartTotals(){let n=0,amt=0;Object.values(S.cart).forEach(i=>{n+=i.qty;amt+=i.qty*i.price});return{n,amt}}
+function updateCartBar(){const{n,amt}=cartTotals();$('#cartbar').style.display=n&&S.view==='customer'?'flex':'none';$('#cartinfo').textContent=n+' items · '+rs(amt)}
+function showCart(){const lines=Object.values(S.cart);
+ modal(`<h2>${t('cart')} — ${tableLabel()}</h2>${lines.map(i=>`<div class="row"><span>${esc(i.name)} × ${i.qty}</span><b>${rs(i.qty*i.price)}</b>
+ <button class="ghost sm" onclick="S.cart['${i.id}'].qty--;if(S.cart['${i.id}'].qty<1)delete S.cart['${i.id}'];closeModal();render();showCart()">−</button>
+ <button class="ghost sm" onclick="addCart('${i.id}');closeModal();showCart()">+</button></div>
+ <input placeholder="Note (less sugar, no onion…)" value="${esc(i.notes)}" onchange="S.cart['${i.id}'].notes=this.value">`).join('')}
+ <label>${t('name')}</label><input id="cname"><label>${t('mobile')} *</label><input id="cmobile" inputmode="tel" maxlength="13" onblur="checkPoints()">
+ <div id="ptsinfo" class="mut"></div><label>${t('coupon')}</label><input id="ccoupon" placeholder="BLUROA10">
+ <label>${t('points')}</label><input id="cpoints" type="number" value="0" min="0">
+ <label>Payment</label><select id="cpay"><option value="counter">${t('paycounter')}</option><option value="tab">${t('paytab')}</option><option value="online_test">Pay online (test mode)</option></select>
+ <button class="gold" style="width:100%" onclick="placeOrder()">${t('place')} · ${rs(cartTotals().amt)}</button>`)}
+async function checkPoints(){const m=$('#cmobile').value.replace(/\D/g,'').slice(-10);if(m.length<10)return;
+ const d=await api('/api/loyalty/balance?mobile='+m);$('#ptsinfo').textContent='Loyalty balance: '+d.points+' points (min 100 to redeem, 1 pt = ₹0.50)'}
+async function placeOrder(){try{const d=await api('/api/orders',{method:'POST',body:{table_id:S.table==='takeaway'?'takeaway':'table-'+S.table,
+ mobile:$('#cmobile').value,name:$('#cname').value,coupon:$('#ccoupon').value,points_redeem:+$('#cpoints').value,pay_mode:$('#cpay').value,
+ items:Object.values(S.cart).map(i=>({id:i.id,qty:i.qty,notes:i.notes}))}});
+ S.cart={};localStorage.setItem('bluroa_last',JSON.stringify({code:d.code,token:d.token}));closeModal();orderStatus(d.code,d.token,d);
+ }catch(e){toast(e.message)}}
+async function orderStatus(code,token,placed){S.view='status';clearInterval(S.poll);
+ const draw=async()=>{try{const o=await api('/api/orders/status?code='+encodeURIComponent(code)+'&token='+encodeURIComponent(token));
+  const steps=['placed','accepted','preparing','ready','served','paid'];
+  $('#app').innerHTML=`<div class="card"><h2>Order ${esc(o.code)}</h2><p>${steps.map(s=>`<span class="badge ${steps.indexOf(s)<=steps.indexOf(o.status)?'good':''}">${s}</span>`).join(' → ')}</p>
+  ${o.items.map(i=>`<div class="row"><span>${esc(i.name)} × ${i.qty}</span><b>${rs(i.qty*i.price)}</b></div>`).join('')}
+  <h3>Total ${rs(o.total)}</h3>${placed?'<p class="mut">'+esc(placed.gst_note)+'<br>'+esc(placed.pay_note)+'</p>':''}
+  ${o.status==='paid'?`<h3>How was it?</h3><div class="row">${[1,2,3,4,5].map(n=>`<button class="ghost" onclick="rate(${o.id},'${token}',${n})">${n}★</button>`).join('')}</div>
+  <input id="fbcomment" placeholder="Tell us more (optional)">`:''}
+  <button class="ghost" onclick="go('customer')">Order more</button></div>`;
+  if(o.status==='ready')toast('Your order is ready! 🎉');
+ }catch(e){$('#app').innerHTML='<div class="card err">'+esc(e.message)+'</div>'}};
+ draw();S.poll=setInterval(draw,8000)}
+async function rate(id,token,n){await api('/api/orders/'+id+'/feedback',{method:'POST',body:{token,rating:n,comment:$('#fbcomment')?.value||''}});
+ toast('Thank you for the feedback!');const g=S.menu?.cafe?.google_review_url;if(g)modal('<h2>Thank you!</h2><p>Would you share your experience on Google?</p><a href="'+esc(g)+'" target="_blank"><button class="gold">Write a Google review</button></a>')}
+
+/* ---------- login ---------- */
+function loginView(){$('#app').innerHTML=`<div class="card" style="max-width:440px;margin:30px auto"><h2>Staff Login</h2>
+ <label>Username</label><input id="u" placeholder="e.g. cashier"><label>PIN / Password</label><input id="p" type="password">
+ <button class="gold" style="width:100%" onclick="login()">Login</button><p class="err" id="lerr"></p>
+ <hr><button class="ghost" style="width:100%" onclick="go('customer')">Customer ordering →</button></div>`}
+async function login(){try{const d=await api('/api/auth/login',{method:'POST',body:{username:$('#u').value.trim(),password:$('#p').value}});
+ if(d.must_change){modal(`<h2>Set your own PIN</h2><p class="mut">First login — choose a new PIN (min 4 digits).</p>
+ <label>New PIN</label><input id="np" type="password"><label>Repeat</label><input id="np2" type="password">
+ <button class="gold" onclick="changePin('${esc(d.username)}')">Save PIN</button>`);return}
+ S.token=d.token;S.user=d.user;S.rights=d.rights;localStorage.setItem('bluroa_token',S.token);armAutoLock();render();
+ }catch(e){$('#lerr').textContent=e.message}}
+async function changePin(u){if($('#np').value!==$('#np2').value)return toast('PINs do not match');
+ try{await api('/api/auth/change-pin',{method:'POST',body:{username:u,old_password:$('#p').value,new_password:$('#np').value}});
+ closeModal();toast('PIN set — login with your new PIN');$('#p').value=''}catch(e){toast(e.message)}}
+async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}
+ S.token='';S.user=null;S.rights={};localStorage.removeItem('bluroa_token');render()}
+let lockTimer;function armAutoLock(){clearTimeout(lockTimer);lockTimer=setTimeout(()=>{if(S.user){toast('Auto-locked');logout()}},10*6e4)}
+['click','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{if(S.user)armAutoLock()},{passive:true}));
+
+/* ---------- staff views ---------- */
+const ago=ts=>Math.max(0,Math.round((Date.now()-new Date(ts.replace(' ','T')+'Z'))/6e4));
+async function ordersView(station){const d=await api('/api/orders');
+ if(S.lastOrderCount>=0&&d.orders.filter(o=>o.status==='placed').length>S.lastOrderCount){toast('🔔 New order!');try{new AudioContext().createOscillator()}catch(e){}}
+ S.lastOrderCount=d.orders.filter(o=>o.status==='placed').length;
+ const list=d.orders.filter(o=>!['paid','cancelled'].includes(o.status));
+ $('#app').innerHTML=`<h2>${station?'Kitchen / Bar Queue':'Orders & Billing'}</h2>`+(list.length?list.map(o=>{
+  const mins=ago(o.created_at),cls=mins>15?'hot':mins>8?'warm':'good';
+  const items=station?o.items.filter(i=>i.station===station||station==='all'):o.items;
+  if(station&&!items.length)return'';
+  return`<div class="card"><div class="row"><b>${esc(o.code)}</b><span class="badge">${esc(o.table_id)}</span>
+  <span class="badge ${cls}">${mins} min</span><span class="badge">${o.status}</span><span class="badge">${o.pay_mode}</span><b>${rs(o.total)}</b></div>
+  ${items.map(i=>`<div class="row"><span>${esc(i.name)} × ${i.qty} ${i.notes?'<em>('+esc(i.notes)+')</em>':''}</span>
+   ${station?`<button class="ghost sm" onclick="showSop('${i.item_id}')">SOP</button>
+   <button class="ghost sm" onclick="soldout('${i.item_id}',0)">Out of stock</button>`:''}</div>`).join('')}
+  <div class="row" style="margin-top:8px">
+  ${o.status==='placed'?`<button class="sm" onclick="setStatus(${o.id},'accepted')">Accept</button>`:''}
+  ${['placed','accepted'].includes(o.status)?`<button class="sm" onclick="setStatus(${o.id},'preparing')">Start prep</button>`:''}
+  ${o.status==='preparing'?`<button class="sm gold" onclick="setStatus(${o.id},'ready')">Ready</button>`:''}
+  ${o.status==='ready'?`<button class="sm" onclick="setStatus(${o.id},'served')">Served</button>`:''}
+  ${can('billing',2)?`<button class="sm gold" onclick="payModal(${o.id},${o.total},${o.gst_amount})">Bill & Pay</button>`:''}
+  <button class="ghost sm" onclick="if(confirm('Cancel order?'))setStatus(${o.id},'cancelled')">Cancel</button></div></div>`}).join('')
+  :'<div class="card">No open orders. 🎉</div>');
+ clearInterval(S.poll);S.poll=setInterval(()=>{if(['kitchen','counter'].includes(S.view))ordersView(station)},8000)}
+async function setStatus(id,s){try{await api('/api/orders/'+id+'/status',{method:'POST',body:{status:s}});render()}catch(e){toast(e.message)}}
+async function soldout(id,a){await api('/api/menu/soldout',{method:'POST',body:{id,available:a}});toast(a?'Back in stock':'Marked sold out');loadMenu()}
+async function showSop(id){const d=await api('/api/sop?item='+encodeURIComponent(id));const s=d.sop;
+ modal(s?`<h2>${esc(s.name)} — SOP</h2><p><b>Target:</b> ${s.target_mins} min</p>
+ <h3>Recipe</h3><p>${esc(s.recipe||'')}</p>${d.recipe.length?'<table>'+d.recipe.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.qty} ${esc(r.unit)}</td></tr>`).join('')+'</table>':''}
+ <h3>Method</h3><p>${esc(s.method||'')}</p><h3>Serveware</h3><p>${esc(s.serveware||'')}</p>
+ <h3>Quality check</h3><p>${esc(s.quality||'')}</p><h3>Plating</h3><p>${esc(s.plating||'')}</p>`:'<p>No SOP yet — add it in Admin → Menu.</p>')}
+function payModal(id,total,gst){modal(`<h2>Bill ${rs(total)}</h2><p class="mut">GST included ${rs(gst)} (CGST ${rs(Math.ceil(gst/2))} + SGST ${rs(Math.floor(gst/2))})</p>
+ <div class="row">${['upi','card','cash'].map(m=>`<button class="gold" onclick="pay(${id},'${m}')">${m.toUpperCase()}</button>`).join('')}</div>
+ ${can('billing',3)?`<hr><button class="ghost" onclick="refund(${id})">Refund (manager)</button>`:''}`)}
+async function pay(id,m){await api('/api/orders/'+id+'/pay',{method:'POST',body:{method:m}});closeModal();toast('Paid · '+m.toUpperCase());render()}
+async function refund(id){if(!confirm('Refund this order?'))return;try{await api('/api/orders/'+id+'/refund',{method:'POST',body:{reason:'counter refund'}});closeModal();render()}catch(e){toast(e.message)}}
+
+async function inventoryView(){const d=await api('/api/inventory');
+ $('#app').innerHTML=`<h2>Inventory</h2><div class="card"><table><tr><th>Ingredient</th><th>Stock</th><th>Days in hand</th><th>Reorder at</th><th></th></tr>
+ ${d.ingredients.map(i=>`<tr><td>${esc(i.name)} ${i.low?'<span class="badge hot">low</span>':''}</td><td>${i.stock} ${i.unit}</td>
+ <td>${i.days_in_hand??'—'}</td><td>${i.reorder_point} ${i.unit}</td>
+ <td><button class="ghost sm" onclick="stockModal(${i.id},'${esc(i.name)}')">Adjust</button></td></tr>`).join('')}</table></div>
+ <div class="card"><h3>Suggested purchase list</h3>${d.ingredients.filter(i=>i.low).map(i=>`<div class="row"><span>${esc(i.name)}</span><b>buy ~${Math.max(0,Math.round(i.reorder_point*2-i.stock))} ${i.unit}</b></div>`).join('')||'<p class="mut">Nothing low.</p>'}</div>`}
+function stockModal(id,name){modal(`<h2>${esc(name)}</h2><label>Type</label><select id="sk">
+ <option value="purchase">Purchase / goods received (+)</option><option value="wastage">Wastage (−)</option>
+ <option value="adjustment">Manual adjustment (±)</option><option value="staff_meal">Staff meal (−)</option></select>
+ <label>Quantity</label><input id="sq" type="number"><label>Reason</label><input id="sr">
+ <button class="gold" onclick="stockMove(${id})">Save</button>`)}
+async function stockMove(id){let q=+$('#sq').value;const k=$('#sk').value;if(['wastage','staff_meal'].includes(k))q=-Math.abs(q);
+ try{await api('/api/inventory/movement',{method:'POST',body:{ingredient_id:id,delta:q,kind:k,reason:$('#sr').value}});closeModal();render()}catch(e){toast(e.message)}}
+
+async function customersView(){const d=await api('/api/customers');
+ $('#app').innerHTML=`<h2>Customers & Loyalty</h2><div class="card"><div class="row"><input id="cq" placeholder="Search mobile / name">
+ <button onclick="searchCust()">Search</button></div><div id="clist">${custTable(d.customers)}</div></div>
+ <div class="card"><h3>Add / update customer</h3><div class="row"><input id="cm" placeholder="Mobile"><input id="cn" placeholder="Name"></div>
+ <div class="row"><input id="cb" type="date" title="Birthday"><input id="ca" type="date" title="Anniversary"></div>
+ <label><input type="checkbox" id="cc" style="width:auto"> Marketing consent (WhatsApp)</label><br>
+ <button class="gold" onclick="saveCust()">Save</button></div>`}
+const custTable=cs=>`<table><tr><th>Name</th><th>Mobile</th><th>Points</th><th>Visits</th><th>Lifetime</th><th></th></tr>
+ ${cs.map(c=>`<tr><td>${esc(c.name||'')}</td><td>${esc(c.mobile)}</td><td><b>${c.points}</b></td><td>${c.visits}</td><td>${rs(c.lifetime)}</td>
+ <td><button class="ghost sm" onclick="pointsModal(${c.id})">Points ±</button></td></tr>`).join('')}</table>`;
+async function searchCust(){const d=await api('/api/customers?q='+encodeURIComponent($('#cq').value));$('#clist').innerHTML=custTable(d.customers)}
+async function saveCust(){await api('/api/customers',{method:'POST',body:{mobile:$('#cm').value,name:$('#cn').value,birthday:$('#cb').value,anniversary:$('#ca').value,consent:$('#cc').checked}});render()}
+function pointsModal(id){modal(`<h2>Adjust points</h2><label>Delta (+/−)</label><input id="pd" type="number"><label>Reason *</label><input id="pr">
+ <button class="gold" onclick="adjPoints(${id})">Save</button>`)}
+async function adjPoints(id){await api('/api/customers/points',{method:'POST',body:{customer_id:id,delta:+$('#pd').value,reason:$('#pr').value}});closeModal();render()}
+
+async function staffView(){const d=await api('/api/staff');
+ $('#app').innerHTML=`<h2>Staff, Attendance & Leave</h2><div class="card"><table><tr><th>Name</th><th>Role</th><th>Today</th><th></th></tr>
+ ${d.staff.map(s=>{const a=d.attendance.find(x=>x.staff_id===s.id);return`<tr><td>${esc(s.name)}</td><td>${esc(s.role||'')}</td>
+ <td>${a?(a.check_out?'out '+a.check_out.slice(11,16):'in '+a.check_in.slice(11,16)):'—'}</td>
+ <td><button class="ghost sm" onclick="attend(${s.id},'in')">Check in</button> <button class="ghost sm" onclick="attend(${s.id},'out')">Check out</button></td></tr>`}).join('')}</table></div>
+ ${can('staff',2)?`<div class="card"><h3>Add staff</h3><div class="row"><input id="sn" placeholder="Name"><input id="sr2" placeholder="Role"></div>
+ <div class="row"><input id="sm" placeholder="Mobile"><button class="gold" onclick="addStaff()">Add</button></div></div>`:''}
+ <div class="card"><h3>Leave</h3>${d.leave.map(l=>`<div class="row"><span>${esc(l.name)} ${l.from_day}→${l.to_day} (${esc(l.kind||'')})</span>
+ <span class="badge">${l.status}</span>${l.status==='pending'&&can('leave',3)?`<button class="sm" onclick="leaveDecide(${l.id},'approved')">Approve</button>
+ <button class="ghost sm" onclick="leaveDecide(${l.id},'rejected')">Reject</button>`:''}</div>`).join('')||'<p class="mut">No leave requests.</p>'}
+ <div class="row"><select id="ls">${d.staff.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+ <input id="lf" type="date"><input id="lt" type="date"><button onclick="reqLeave()">Request leave</button></div></div>
+ <div class="card"><h3>Upcoming shifts</h3>${d.shifts.map(s=>`<div class="row"><span>#${s.staff_id}</span><span>${s.day} ${s.start||''}–${s.end||''}</span></div>`).join('')||'<p class="mut">No shifts rostered.</p>'}</div>`}
+async function attend(id,a){await api('/api/staff/attendance',{method:'POST',body:{staff_id:id,action:a}});render()}
+async function addStaff(){await api('/api/staff',{method:'POST',body:{name:$('#sn').value,role:$('#sr2').value,mobile:$('#sm').value}});render()}
+async function reqLeave(){await api('/api/staff/leave',{method:'POST',body:{staff_id:+$('#ls').value,from_day:$('#lf').value,to_day:$('#lt').value}});render()}
+async function leaveDecide(id,s){await api('/api/staff/leave-decide',{method:'POST',body:{id,status:s}});render()}
+
+/* ---------- admin ---------- */
+async function adminView(){const d=await api('/api/admin/dashboard');
+ $('#app').innerHTML=`<h2>Owner Dashboard</h2><div class="grid">
+ <div class="card"><div class="mut">Today revenue</div><h2>${rs(d.today.rev)}</h2><div class="mut">${d.today.n} paid orders</div></div>
+ <div class="card"><div class="mut">Customers</div><h2>${d.loyalty.cust}</h2><div class="mut">${d.loyalty.pts} points outstanding</div></div>
+ <div class="card"><div class="mut">Alerts</div>${d.alerts.map(a=>'<div>⚠️ '+esc(a.message)+'</div>').join('')||'<p class="mut">None</p>'}</div></div>
+ <div class="card"><h3>Best sellers (30 days)</h3><table>${d.best.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.qty}</td><td>${rs(x.amt)}</td></tr>`).join('')}</table></div>
+ <div class="card"><h3>Recent feedback</h3>${d.feedback.map(f=>`<div>${'★'.repeat(f.rating)} ${esc(f.comment||'')} <span class="mut">${esc(f.created_at)}</span></div>`).join('')||'<p class="mut">None yet</p>'}</div>
+ <div class="card"><h3>Day close</h3><div id="dc"></div></div>
+ <div class="card"><h3>Exports (CSV)</h3>${['orders','customers','menu','inventory','attendance'].map(k=>`<button class="ghost sm" onclick="exp('${k}')">${k}</button>`).join(' ')}</div>`;
+ const dc=await api('/api/admin/dayclose');
+ $('#dc').innerHTML=`<p>Today collected: cash ${rs(dc.today.cash)} · UPI ${rs(dc.today.upi)} · card ${rs(dc.today.card)}</p>
+ <div class="row"><input id="dcc" type="number" placeholder="Counted cash ₹"><button class="gold" onclick="dayClose(${dc.today.cash||0},${dc.today.upi||0},${dc.today.card||0})">Close day</button></div>`}
+async function dayClose(cash,upi,card){await api('/api/admin/dayclose',{method:'POST',body:{expected_cash:cash,counted_cash:+$('#dcc').value,upi,card}});toast('Day closed')}
+async function exp(k){const r=await fetch('/api/admin/export?kind='+k,{headers:{authorization:'Bearer '+S.token}});
+ const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bluroa-'+k+'.csv';a.click()}
+
+async function menuAdminView(){const d=await api('/api/admin/menu');
+ $('#app').innerHTML=`<h2>Menu & Content Editor</h2><div class="card"><button class="gold" onclick="itemModal()">+ New item</button>
+ <table><tr><th>Item</th><th>Price</th><th>Phase</th><th>Available</th><th></th></tr>
+ ${d.items.map(i=>`<tr><td>${esc(i.name)}<div class="mut">${esc(i.category)} · ${i.station}</div></td><td>${rs(i.price)}</td>
+ <td>${i.phase}</td><td>${i.available?'yes':'<span class="badge hot">sold out</span>'}</td>
+ <td><button class="ghost sm" onclick='itemModal(${JSON.stringify(i).replace(/'/g,"&#39;")})'>Edit</button>
+ <button class="ghost sm" onclick="soldout('${i.id}',${i.available?0:1}).then(render)">${i.available?'Sold out':'Restock'}</button></td></tr>`).join('')}</table></div>`}
+function itemModal(i={}){modal(`<h2>${i.id?'Edit':'New'} item</h2>
+ <label>Name</label><input id="in" value="${esc(i.name||'')}"><div class="row"><div><label>Price ₹</label><input id="ip" type="number" value="${i.price||''}"></div>
+ <div><label>Category</label><select id="ic">${S.menu.categories.map(c=>`<option value="${c.id}" ${i.category===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div></div>
+ <div class="row"><div><label>Station</label><select id="ist"><option ${i.station==='bar'?'selected':''}>bar</option><option ${i.station==='kitchen'?'selected':''}>kitchen</option></select></div>
+ <div><label>Phase</label><select id="iph"><option value="1" ${i.phase===1?'selected':''}>1 (live)</option><option value="2" ${i.phase===2?'selected':''}>2 (hidden)</option></select></div>
+ <div><label>Target mins</label><input id="itm" type="number" value="${i.target_mins||8}"></div></div>
+ <label>Description</label><input id="idsc" value="${esc(i.description||'')}"><label>Photo URL</label><input id="iimg" value="${esc(i.image||'')}">
+ <label>SOP recipe</label><textarea id="isop" rows="3"></textarea><label>SOP method</label><textarea id="imeth" rows="3"></textarea>
+ <button class="gold" onclick="saveItem('${i.id||''}')">Save</button>`)}
+async function saveItem(id){await api('/api/admin/menu',{method:'POST',body:{id:id||undefined,name:$('#in').value,price:+$('#ip').value,
+ category:$('#ic').value,station:$('#ist').value,phase:+$('#iph').value,target_mins:+$('#itm').value,description:$('#idsc').value,
+ image:$('#iimg').value,available:1,sop:{recipe:$('#isop').value,method:$('#imeth').value}}});closeModal();loadMenu();render()}
+
+async function usersView(){const d=await api('/api/admin/users');const roles=['manager','cashier','kitchen'];
+ const lvl=(r,m)=>{const x=d.rights.find(y=>y.role===r&&y.module===m);return x?x.level:0};
+ $('#app').innerHTML=`<h2>Users & Access Rights</h2><div class="card"><table><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr>
+ ${d.users.map(u=>`<tr><td>${esc(u.username)}<div class="mut">${esc(u.display_name||'')}</div></td><td>${u.role}</td>
+ <td>${u.active?(u.must_change?'starter PIN':'active'):'disabled'}</td>
+ <td><button class="ghost sm" onclick="resetPin(${u.id})">Reset PIN</button>
+ ${u.role!=='owner'?`<button class="ghost sm" onclick="toggleUser(${u.id},'${esc(u.display_name||'')}','${u.role}',${u.active?0:1})">${u.active?'Disable':'Enable'}</button>`:''}</td></tr>`).join('')}</table>
+ <div class="row"><input id="nu" placeholder="username"><input id="nn" placeholder="display name">
+ <select id="nr">${roles.map(r=>`<option>${r}</option>`).join('')}</select><input id="npin" placeholder="starter PIN">
+ <button class="gold" onclick="addUser()">Add user</button></div></div>
+ <div class="card"><h3>Rights matrix</h3><p class="mut">0 none · 1 view · 2 edit · 3 approve · 4 export/full. Changes apply immediately.</p>
+ <div style="overflow-x:auto"><table><tr><th>Module</th>${roles.map(r=>`<th>${r}</th>`).join('')}</tr>
+ ${d.modules.map(m=>`<tr><td>${m}</td>${roles.map(r=>`<td><select data-r="${r}" data-m="${m}">${[0,1,2,3,4].map(l=>`<option ${lvl(r,m)===l?'selected':''}>${l}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}
+ </table></div><button class="gold" onclick="saveRights()">Save rights</button></div>
+ <div class="card"><h3>Audit log</h3><div id="audit" class="mut">loading…</div></div>`;
+ const a=await api('/api/admin/audit');$('#audit').innerHTML=a.audit.slice(0,40).map(x=>`<div>${esc(x.created_at)} · ${esc(x.actor)} · ${esc(x.action)} · ${esc(x.detail||'')}</div>`).join('')}
+async function saveRights(){const rights=[...document.querySelectorAll('select[data-r]')].map(s=>({role:s.dataset.r,module:s.dataset.m,level:+s.value}));
+ await api('/api/admin/users/rights',{method:'POST',body:{rights}});toast('Rights saved — effective immediately')}
+async function addUser(){await api('/api/admin/users',{method:'POST',body:{username:$('#nu').value,display_name:$('#nn').value,role:$('#nr').value,pin:$('#npin').value||'1234'}});render()}
+async function resetPin(id){const p=prompt('New starter PIN (user must change on login):');if(!p)return;
+ await api('/api/admin/users',{method:'POST',body:{id,reset_pin:p}});toast('PIN reset')}
+async function toggleUser(id,name,role,active){await api('/api/admin/users',{method:'POST',body:{id,display_name:name,role,active}});render()}
+
+async function settingsView(){const d=await api('/api/admin/settings');const s=d.settings;
+ const f=(k,label)=>`<div><label>${label}</label><input id="set-${k}" value="${esc(s[k]||'')}"></div>`;
+ $('#app').innerHTML=`<h2>Settings & Content</h2><div class="card"><div class="row">${f('cafe_name','Café name')}${f('outlet_name','Outlet')}</div>
+ <div class="row">${f('address','Address')}${f('phone','Phone')}${f('whatsapp','WhatsApp')}</div>
+ <div class="row">${f('hours','Opening hours')}${f('banner','Home banner')}${f('offer_text','Offer text')}</div>
+ <div class="row">${f('event_text','Event text')}${f('google_review_url','Google review link')}${f('base_url','Base URL (QR)')}</div>
+ <div class="row">${f('gst_percent','GST %')}${f('tab_limit','Tab limit ₹')}${f('auto_lock_mins','Auto-lock mins')}</div>
+ <div class="row">${f('loyalty_earn_per_rupees','₹ per point earned')}${f('loyalty_point_value','₹ value per point')}
+ ${f('loyalty_min_redeem','Min points to redeem')}${f('loyalty_expiry_months','Points expiry (months)')}</div>
+ <button class="gold" onclick="saveSettings()">Save settings</button></div>
+ <div class="card"><h3>Go live checklist</h3><ol>
+ <li>Set owner password (README) and change all starter PINs</li><li>Enter outlet address, phone/WhatsApp, hours, Google review link</li>
+ <li>Enter opening stock (Inventory → Adjust → Purchase)</li><li>Test: table order → kitchen accept/start/ready → bill & pay → points credited</li>
+ <li>Print table QR codes, attach custom domain, remove redirect rule</li>
+ <li>Payment gateway (Razorpay/Cashfree) + WhatsApp provider — connect when accounts approved</li></ol></div>`;
+ window._setKeys=Object.keys(s)}
+async function saveSettings(){const settings={};window._setKeys.forEach(k=>{const e=document.getElementById('set-'+k);if(e)settings[k]=e.value});
+ await api('/api/admin/settings',{method:'POST',body:{settings}});toast('Settings saved');loadMenu()}
+
+async function qrView(){const d=await api('/api/admin/tables');const base=d.base_url||location.origin;
+ $('#app').innerHTML=`<h2 class="noprint">Table QR Codes</h2><p class="mut noprint">Base: ${esc(base)} — print this page and cut out the cards.</p>
+ <button class="gold noprint" onclick="print()">Print QR sheet</button><div class="qrgrid" style="margin-top:14px">
+ ${d.tables.map(tb=>{const url=base+'/?table='+(tb.id==='takeaway'?'takeaway':tb.id.replace('table-',''));
+  return`<div class="card"><h3 style="font-family:'Playfair Display',serif;color:var(--navy)">Bluroa Café</h3>
+  <img width="180" height="180" alt="QR ${esc(tb.label)}" src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&color=0A2540&data=${encodeURIComponent(url)}">
+  <h3>${esc(tb.label)}</h3><div class="mut">Scan to order</div><div class="mut" style="word-break:break-all">${esc(url)}</div></div>`}).join('')}
+ <div class="card"><h3>Staff Login</h3><img width="180" height="180" src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&color=0A2540&data=${encodeURIComponent(base+'/?view=login')}">
+ <div class="mut">Staff only</div></div></div>`}
+
+/* ---------- shell ---------- */
+const VIEWS=[['customer','Customer ordering',()=>true],['counter','Counter & Billing',()=>can('orders')||can('billing')],
+ ['kitchen','Kitchen / Bar',()=>can('kitchen')],['inventory','Inventory',()=>can('inventory')],
+ ['customers','Customers & Loyalty',()=>can('customers')||can('loyalty')],['staff','Staff',()=>can('staff')||can('attendance')],
+ ['admin','Dashboard',()=>can('reports')],['menuadmin','Menu Editor',()=>can('admin')||S.user?.role==='owner'],
+ ['users','Users & Rights',()=>S.user?.role==='owner'],['settings','Settings',()=>can('settings')||S.user?.role==='owner'],
+ ['qr','Table QR',()=>can('admin')||S.user?.role==='owner']];
+function go(v){S.view=v;clearInterval(S.poll);render()}
+async function render(){
+ $('#who').textContent=S.user?S.user.name+' · '+S.user.role:'';
+ $('#logoutBtn').style.display=S.user?'':'none';
+ const nav=$('#nav');const avail=VIEWS.filter(v=>v[2]());
+ if(!S.view)S.view=new URLSearchParams(location.search).get('view')==='login'&&!S.user?'login':(S.table?'customer':(S.user?'counter':'customer'));
+ if(!S.user&&!['customer','login','status'].includes(S.view))S.view='login';
+ nav.style.display=S.user?'flex':'none';
+ nav.innerHTML=avail.map(v=>`<button class="${S.view===v[0]?'on':''}" onclick="go('${v[0]}')">${v[1]}</button>`).join('')
+   +(S.user?'':'');
+ try{
+  if(S.view==='login')loginView();
+  else if(S.view==='customer'){if(!S.menu)await loadMenu();customerView()}
+  else if(S.view==='counter')await ordersView(null);
+  else if(S.view==='kitchen')await ordersView('all');
+  else if(S.view==='inventory')await inventoryView();
+  else if(S.view==='customers')await customersView();
+  else if(S.view==='staff')await staffView();
+  else if(S.view==='admin')await adminView();
+  else if(S.view==='menuadmin'){if(!S.menu)await loadMenu();await menuAdminView()}
+  else if(S.view==='users')await usersView();
+  else if(S.view==='settings')await settingsView();
+  else if(S.view==='qr')await qrView();
+ }catch(e){$('#app').innerHTML='<div class="card err">'+esc(e.message)+'</div>'}
+ updateCartBar();
+}
+(async()=>{ $('#langBtn').textContent=S.lang==='hi'?'English':'हिन्दी';
+ if(S.token){try{const d=await api('/api/me');S.user=d.user;S.rights=d.rights;armAutoLock()}catch(e){S.token='';localStorage.removeItem('bluroa_token')}}
+ await loadMenu().catch(()=>{});
+ const last=localStorage.getItem('bluroa_last');
+ render();
+})();
+</script></body></html>

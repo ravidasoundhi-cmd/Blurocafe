@@ -1,161 +1,102 @@
-# Bluroa Café Website — Go Live Guide (GitHub + bluroacafe.com)
+# Bluroa Café App — Cloudflare Free Tier (Workers + D1)
 
-This folder is your complete Bluroa Café website. No coding or build step is needed.
-Upload these files to GitHub, turn on GitHub Pages, point your name.com domain
-**bluroacafe.com** at it, and your site is live. You edit content anytime from
-**bluroacafe.com/admin.html**.
+One Worker serves the whole app (customer QR ordering, kitchen/bar SOP queue, counter
+billing, inventory, loyalty, staff, owner admin) at **order.bluroacafe.com** — no muse.ai
+link visible. Runs on the Workers **Free** plan: 100k requests/day, D1 5M reads /
+100k writes per day, 5 GB storage. API requests are kept lean (indexed queries; daily
+reports pre-computed by a cron trigger at 00:30 UTC).
 
-What's inside:
+## Files
+```
+src/index.js                  Worker: API, auth, permissions, cron (no build step)
+src/app.html                  Frontend (embedded via text import; logo inlined)
+schema.sql                    D1 schema
+seed.sql                      Generated seed (93 menu items, 93 SOPs, 381 recipe lines…)
+scripts/gen_seed.py           Regenerate seed.sql from content.json + SOP spreadsheet
+scripts/set_owner_password.mjs  Set owner password hash in D1 (password never stored in code)
+test/smoke.mjs                End-to-end smoke test against `wrangler dev`
+wrangler.toml                 D1 binding DB, cron, custom-domain route (commented)
+```
 
-- `index.html`, `styles.css`, `app.js` — the public website (Home, About, Menu, Contact)
-- `admin.html`, `admin.js` — your admin panel
-- `data/content.json` — ALL editable content: menu (93 items with prices), locations,
-  promotions, gallery, social links, page text
-- `assets/logo.svg` — your Bluroa logo
-- `CNAME` — already set to `bluroacafe.com` (do not rename or delete)
-- `robots.txt`, `sitemap.xml`, `.nojekyll` — search-engine / hosting helpers
+## Deploy (owner's existing Cloudflare account)
+Prereqs: Node 18+, a Cloudflare API token (Workers + D1 edit) or `wrangler login`.
 
----
+```bash
+cd bluroa-cloudflare-app
+npm install
+export CLOUDFLARE_API_TOKEN=...        # or: npx wrangler login
+export CLOUDFLARE_ACCOUNT_ID=...
 
-## A. Put the website on GitHub (10 minutes, once)
+# 1. Create the database, paste the printed database_id into wrangler.toml
+npx wrangler d1 create bluroa-cafe     # choose APAC location hint if asked
 
-1. Go to **github.com** and create a free account (or sign in).
-2. Click **+** (top right) → **New repository**.
-3. Repository name: `bluroa-cafe-website` · choose **Public** · do **not** tick
-   "Add a README" · click **Create repository**.
-4. Unzip `bluroa-cafe-website-github.zip` on your computer.
-5. In your new repo, click **Add file → Upload files**.
-6. Drag **all the unzipped files and folders** (`index.html`, `admin.html`, `app.js`,
-   `admin.js`, `styles.css`, `CNAME`, `robots.txt`, `sitemap.xml`, `.nojekyll`,
-   the `data` folder and the `assets` folder) into the upload box.
-   - Important: upload the *contents*, not a single outer folder. `index.html`
-     must sit at the top level of the repo.
-   - If `.nojekyll` is hidden on your computer, that's fine — the site works without it.
-7. Click **Commit changes**.
+# 2. Schema + seed (menu, SOPs, ingredients, recipes, users, rights, tables)
+npm run db:schema
+npm run db:seed
 
-## B. Turn on GitHub Pages
+# 3. Set the OWNER password (seed contains only a placeholder hash).
+#    Use the same password as the website admin. It is hashed locally;
+#    only the SHA-256 hash is sent to D1.
+node scripts/set_owner_password.mjs    # prompts; or OWNER_PASSWORD='...' node scripts/set_owner_password.mjs
 
-1. In your repo, go to **Settings → Pages** (left sidebar).
-2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
-3. Branch: **main**, folder: **/ (root)** → click **Save**.
-4. Wait 1–2 minutes, refresh the page. Your site is now live at
-   `https://YOUR-USERNAME.github.io/bluroa-cafe-website/`
-   (replace YOUR-USERNAME with your GitHub username). Open it and check it works.
+# 4. Deploy to staging (workers.dev) and test
+npm run deploy
+# open https://bluroa-cafe-app.<account>.workers.dev/?table=1 and /?view=login
 
-## C. Connect your domain bluroacafe.com (name.com)
+# 5. Go live on the brand domain:
+#    a. Uncomment the routes line in wrangler.toml
+#    b. npm run deploy   (creates the order.bluroacafe.com custom domain + DNS)
+#    c. In Cloudflare dashboard, DISABLE the "Bluroa app order redirect"
+#       Redirect Rule and delete the proxied A record order -> 192.0.2.1
+#       (custom domain manages its own DNS). Keep the rule disabled for rollback.
+#    d. Verify https://order.bluroacafe.com/?table=1 and /?view=login
+```
+Printed table QR codes need **no reprinting** — same URLs, now served directly.
 
-Do step C1 **before** changing DNS.
+## Logins
+| User | Starter credential | Notes |
+|---|---|---|
+| `BluroaAdmin` (owner) | password set in step 3 | full admin, users & rights |
+| `manager` | PIN `4444` | must change on first login |
+| `cashier` | PIN `3333` | must change on first login |
+| `kitchen` | PIN `2222` | must change on first login |
 
-### C1. Tell GitHub about the domain
+PINs/passwords are stored as salted SHA-256 hashes. 5 wrong attempts = 5-minute lock.
+Sessions last 12 h; tablets auto-lock after 10 min idle (configurable in Settings).
+Permissions are enforced **server-side** per role/module (0 none · 1 view · 2 edit ·
+3 approve · 4 export); owner edits the matrix in Admin → Users & Rights, effective immediately.
 
-1. Repo → **Settings → Pages → Custom domain**.
-2. Type `bluroacafe.com` → **Save**. (The `CNAME` file in this package already
-   contains the same domain, so GitHub will accept it.)
+## Local development & test
+```bash
+npm install
+# temporarily set database_id in wrangler.toml to 00000000-0000-0000-0000-000000000000 for local D1
+npm run db:schema:local && npm run db:seed:local
+OWNER_PASSWORD='TestOwner#2026' node scripts/set_owner_password.mjs --local
+npx wrangler dev --port 8787   # in another terminal:
+node test/smoke.mjs            # 17 checks: order→kitchen→stock→bill→points→dashboard
+```
 
-### C2. Point name.com DNS at GitHub
+## Regenerating seed data
+```bash
+python3 scripts/gen_seed.py workspace/bluroa-github-push/data/content.json \
+  "workspace/user/files/FD161B6A-63C0-4599-96BE-3D1CAA71F851-Bluroa Menu SOP.xlsx" seed.sql
+# requires openpyxl; prints items/phase/SOP/BOM counts
+```
+Seed uses INSERT OR REPLACE/IGNORE — re-running does not wipe orders/customers,
+but it will overwrite menu/settings edits made in Admin. Prefer Admin edits after launch.
 
-1. Sign in at **name.com → My Domains → bluroacafe.com → DNS Records**
-   (sometimes called "Manage DNS Records").
-2. Delete any existing **parking, forwarding, or A/CNAME records for `@` and `www`**
-   that name.com added by default. (Leave email/MX records alone if you use email
-   on this domain.)
-3. Add these **four A records** — Host: `@` (or leave blank if name.com shows blank
-   for the root), Type: **A**, one record each:
-   - `185.199.108.153`
-   - `185.199.109.153`
-   - `185.199.110.153`
-   - `185.199.111.153`
-4. Add one **CNAME record** — Host: `www`, Type: **CNAME**, Answer/Value:
-   `YOUR-USERNAME.github.io` (your GitHub username, **without** the repo name).
-5. Optional but recommended — add four **AAAA records**, Host `@`:
-   - `2606:50c0:8000::153`
-   - `2606:50c0:8001::153`
-   - `2606:50c0:8002::153`
-   - `2606:50c0:8003::153`
-6. Save. DNS usually updates in minutes, sometimes up to 24 hours.
-7. Back in GitHub **Settings → Pages**: when the domain check passes, tick
-   **Enforce HTTPS**. If it's greyed out, wait for DNS/HTTPS to finish
-   (can take up to a few hours) and try again.
-8. Visit **https://bluroacafe.com** and **https://www.bluroacafe.com** —
-   both should show your site (www redirects to the main domain).
+## Defaults (editable in Admin → Settings)
+GST 5% included (CGST/SGST split shown) · loyalty 1 pt per ₹10, 1 pt = ₹0.50,
+min 100 to redeem, 6-month expiry · pay-later tab limit ₹1,000 · pay-at-counter
+(UPI/card/cash) is the default; online pay is clearly marked **test mode** until a
+gateway (Razorpay/Cashfree) is connected · WhatsApp campaigns save templates but
+sending stays off until a WhatsApp Business provider is connected.
 
-## D. Edit your website content (admin panel)
-
-Your admin panel lives at **https://bluroacafe.com/admin.html**
-(linked as "Admin" in the website footer).
-
-### D1. One-time: create your GitHub token
-
-The admin panel saves changes straight into your GitHub repo, so it needs a
-personal token that can *only* edit this one repo:
-
-1. GitHub → click your profile photo → **Settings → Developer settings →
-   Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Name it `Bluroa website admin`, set an expiry (e.g. 1 year).
-3. **Repository access:** "Only select repositories" → choose `bluroa-cafe-website`.
-4. **Repository permissions → Contents:** set to **Read and write**. Nothing else.
-5. **Generate token** and copy it. You won't see it again — store it safely.
-   **Never share this token with anyone.**
-
-### D2. Edit and publish
-
-1. Open **bluroacafe.com/admin.html**.
-2. Fill in GitHub username, repository `bluroa-cafe-website`, branch `main`,
-   and paste your token. (It's remembered only in that browser tab.)
-3. Click **Load latest from GitHub**.
-4. Edit anything: page text, social links, WhatsApp number, locations,
-   promotions, gallery, menu items/prices/images, Phase 1/2, featured items.
-5. Click **Save & Publish to GitHub**. Your live site updates in about a minute.
-
-### D3. No-token fallback (export / import)
-
-- **Export content.json** downloads the edited content file. In GitHub, open
-  repo → `data` folder → `content.json` → **Add file → Upload files** (or the
-  pencil/edit icon) → replace it with the downloaded file → **Commit changes**.
-- **Import JSON** loads a previously exported `content.json` back into the admin.
-
-> Security note: anyone can *view* admin.html, but without your token nobody can
-> save changes to your site. Keep the token private and renew it before it expires.
-
-## E. Launch checklist (fill in closer to launch)
-
-In the admin panel, before announcing the site:
-
-- [ ] Locations: outlet address, phone, WhatsApp number, opening hours, Google Maps link, status (Open / Opening Soon)
-- [ ] Settings: WhatsApp number (this switches all WhatsApp buttons from the Contact page to real WhatsApp chat links), contact email
-- [ ] Confirm the Facebook link opens your correct Page (currently facebook.com/bluroacafe — change it in Settings if your handle differs). Instagram is already linked to @bluroacafe.
-- [ ] Menu: check prices; publish Phase 2 items when ready (change Phase/Availability in admin)
-- [ ] Replace stock placeholder food images with your real café photography (paste each photo's URL in the item's Image URL field; gallery and hero images too)
-- [ ] Enquiry delivery: add your WhatsApp number (enquiries open in WhatsApp) **or** create a free form at formspree.io and paste its endpoint in Settings → Formspree endpoint (enquiries then arrive by email)
-- [ ] Test on your phone: menu search, category tabs, social icons, enquiry form
-- [ ] Later: add Google Analytics 4 and Google Search Console (submit `https://bluroacafe.com/sitemap.xml`)
-
-## F. Alternative: Netlify or Vercel instead of GitHub Pages
-
-1. Create a free account at **netlify.com** → **Sites → Add new site → Deploy manually**,
-   and drag this whole folder onto the page. (Vercel: **vercel.com → Add New → Project**,
-   import the GitHub repo instead.)
-2. In the site's **Domain settings**, add `bluroacafe.com` and follow their DNS
-   instructions at name.com (they'll give you the exact records).
-3. Note: if you deploy by drag-and-drop, admin "Save to GitHub" won't update that
-   copy — use the GitHub repo as the source (Netlify/Vercel can auto-deploy from
-   the repo), or re-upload the folder / `data/content.json` after edits.
-
-## G. Troubleshooting
-
-- **404 page on GitHub Pages:** check Settings → Pages source is branch `main`,
-  folder `/ (root)`, and `index.html` is at the repo top level (not inside a subfolder).
-- **Custom domain error / CNAME mismatch:** the `CNAME` file must contain exactly
-  `bluroacafe.com`, and the same domain must be entered in Settings → Pages.
-- **Domain not loading yet:** DNS can take minutes to 24 hours. Check the four A
-  records and the `www` CNAME at name.com; remove old parking/forwarding records.
-- **Enforce HTTPS greyed out:** wait for GitHub to finish the domain check and
-  issue the certificate (up to a few hours after DNS is correct), then tick it.
-- **Admin save fails 401/403:** token is wrong, expired, or missing
-  **Contents: Read and write** for this repo. Create a fresh fine-grained token.
-- **Admin save fails 409:** the content changed since you loaded it. Click
-  **Load latest from GitHub**, redo your edit, and save again.
-- **Menu images look generic:** they are stock placeholders — replace them with
-  real Bluroa photos via each item's Image URL in the admin.
-- **WhatsApp button opens Contact page:** add your WhatsApp number in
-  Admin → Settings (digits with country code, e.g. `9198XXXXXXXX`) and publish.
+## Backups & limits
+- D1 point-in-time restore: 7 days (free). Weekly export recommended:
+  `npx wrangler d1 export bluroa-cafe --remote --output=backup-$(date +%F).sql`
+- Free caps reset 00:00 UTC (05:30 IST). At café scale (~400 orders/day) usage is
+  well under caps; if approached, Workers Paid is $5/month (same code, no migration).
+- QR images on the Admin QR page are generated via api.qrserver.com; the printed
+  sheet already delivered remains valid. Menu photos are stock URLs — replace with
+  real photography in Admin → Menu Editor.
