@@ -111,10 +111,17 @@ async function rate(id,token,n){await api('/api/orders/'+id+'/feedback',{method:
  toast('Thank you for the feedback!');const g=S.menu?.cafe?.google_review_url;if(g)modal('<h2>Thank you!</h2><p>Would you share your experience on Google?</p><a href="'+esc(g)+'" target="_blank"><button class="gold">Write a Google review</button></a>')}
 
 /* ---------- login ---------- */
+function homeView(){$('#app').innerHTML=`<div style="max-width:520px;margin:24px auto;text-align:center"><h2>Welcome to Bluroa Café</h2><p class="mut">Choose how you want to continue</p>
+ <div class="card"><button class="gold" style="width:100%;padding:16px;font-size:17px" onclick="go('customer')">🍽️ Customer Ordering</button>
+ <p class="mut">Scan your table QR, or tap to browse the menu</p></div>
+ <div class="card"><h3>Staff Login</h3>
+ ${[['BluroaAdmin','👑 Owner / Admin'],['manager','🧑‍💼 Manager'],['cashier','🧾 Cashier'],['kitchen','👨‍🍳 Kitchen / Barista']].map(r=>`<button class="ghost" style="width:100%;padding:14px;margin:5px 0;font-size:16px" onclick="roleLogin('${r[0]}')">${r[1]}</button>`).join('')}
+ </div></div>`}
+function roleLogin(u){S.prefill=u;go('login')}
 function loginView(){$('#app').innerHTML=`<div class="card" style="max-width:440px;margin:30px auto"><h2>Staff Login</h2>
- <label>Username</label><input id="u" placeholder="e.g. cashier"><label>PIN / Password</label><input id="p" type="password">
+ <label>Username</label><input id="u" placeholder="e.g. cashier" value="${esc(S.prefill||'')}"><label>PIN / Password</label><input id="p" type="password">
  <button class="gold" style="width:100%" onclick="login()">Login</button><p class="err" id="lerr"></p>
- <hr><button class="ghost" style="width:100%" onclick="go('customer')">Customer ordering →</button></div>`}
+ <hr><button class="ghost" style="width:100%" onclick="go('home')">← All login options</button></div>`}
 async function login(){try{const d=await api('/api/auth/login',{method:'POST',body:{username:$('#u').value.trim(),password:$('#p').value}});
  if(d.must_change){modal(`<h2>Set your own PIN</h2><p class="mut">First login — choose a new PIN (min 4 digits).</p>
  <label>New PIN</label><input id="np" type="password"><label>Repeat</label><input id="np2" type="password">
@@ -125,7 +132,7 @@ async function changePin(u){if($('#np').value!==$('#np2').value)return toast('PI
  try{await api('/api/auth/change-pin',{method:'POST',body:{username:u,old_password:$('#p').value,new_password:$('#np').value}});
  closeModal();toast('PIN set — login with your new PIN');$('#p').value=''}catch(e){toast(e.message)}}
 async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}
- S.token='';S.user=null;S.rights={};localStorage.removeItem('bluroa_token');render()}
+ S.token='';S.user=null;S.rights={};S.view='home';localStorage.removeItem('bluroa_token');render()}
 let lockTimer;function armAutoLock(){clearTimeout(lockTimer);lockTimer=setTimeout(()=>{if(S.user){toast('Auto-locked');logout()}},10*6e4)}
 ['click','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{if(S.user)armAutoLock()},{passive:true}));
 
@@ -315,13 +322,14 @@ async function render(){
  $('#who').textContent=S.user?S.user.name+' · '+S.user.role:'';
  $('#logoutBtn').style.display=S.user?'':'none';
  const nav=$('#nav');const avail=VIEWS.filter(v=>v[2]());
- if(!S.view)S.view=new URLSearchParams(location.search).get('view')==='login'&&!S.user?'login':(S.table?'customer':(S.user?'counter':'customer'));
- if(!S.user&&!['customer','login','status'].includes(S.view))S.view='login';
+ if(!S.view)S.view=new URLSearchParams(location.search).get('view')==='login'&&!S.user?'login':(S.table?'customer':(S.user?'counter':'home'));
+ if(!S.user&&!['customer','login','status','home'].includes(S.view))S.view='home';
  nav.style.display=S.user?'flex':'none';
  nav.innerHTML=avail.map(v=>`<button class="${S.view===v[0]?'on':''}" onclick="go('${v[0]}')">${v[1]}</button>`).join('')
    +(S.user?'':'');
  try{
-  if(S.view==='login')loginView();
+  if(S.view==='home')homeView();
+  else if(S.view==='login')loginView();
   else if(S.view==='customer'){if(!S.menu)await loadMenu();customerView()}
   else if(S.view==='counter')await ordersView(null);
   else if(S.view==='kitchen')await ordersView('all');
