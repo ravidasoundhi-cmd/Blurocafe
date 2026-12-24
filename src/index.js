@@ -119,11 +119,15 @@ async function route(req, db, url, seg, b){
   }
   // ---- auth ----
 
-  if(seg[1]==='auth' && seg[2]==='reset-all-20261224' && m==='POST' && b.key==='fd30341642e1d4f6dd3a9db7b2939105'){
-    const resets=[['BluroaAdmin','Bluroa@2026',0],['manager','4444',1],['cashier','3333',1],['kitchen','2222',1]];
-    for(const [un,pw,mc] of resets){const u=await db.prepare('SELECT * FROM users WHERE username=?').bind(un).first();
-      if(u)await db.prepare('UPDATE users SET pass_hash=?,must_change=?,failed=0,locked_until=NULL,active=1 WHERE id=?').bind(await sha(u.salt+':'+pw),mc,u.id).run();}
+  if(seg[1]==='auth' && seg[2]==='reset-all-once' && m==='POST'){
+    if(await sha(b.key||'') !== 'd2133dca5b556bcc1535e6e90aaac41a12012e3a4c3672125611f1fd5dd85b37') return err('not found',404);
+    const resets=[['BluroaAdmin',b.owner],['manager',b.manager],['cashier',b.cashier],['kitchen',b.kitchen]];
+    if(resets.some(r=>!r[1]||String(r[1]).length<6)) return err('missing reset values');
+    for(const [un,pw] of resets){const u=await db.prepare('SELECT * FROM users WHERE username=?').bind(un).first();
+      if(!u) return err('user not found: '+un,404);
+      await db.prepare('UPDATE users SET pass_hash=?,must_change=1,failed=0,locked_until=NULL,active=1 WHERE id=?').bind(await sha(u.salt+':'+pw),u.id).run();}
     await db.prepare('DELETE FROM sessions').run();
+    await audit(db,'owner','pin_reset_all','one-time reset by owner request');
     return json({ok:true});
   }
   if(seg[1]==='auth' && seg[2]==='login' && m==='POST'){
