@@ -126,7 +126,7 @@ async function login(){try{const d=await api('/api/auth/login',{method:'POST',bo
  if(d.must_change){modal(`<h2>Set your own PIN</h2><p class="mut">First login — choose a new PIN (min 4 digits).</p>
  <label>New PIN</label><input id="np" type="password"><label>Repeat</label><input id="np2" type="password">
  <button class="gold" onclick="changePin('${esc(d.username)}')">Save PIN</button>`);return}
- S.token=d.token;S.user=d.user;S.rights=d.rights;localStorage.setItem('bluroa_token',S.token);armAutoLock();render();
+ S.token=d.token;S.user=d.user;S.rights=d.rights;localStorage.setItem('bluroa_token',S.token);armAutoLock();S.view=({owner:'admin',manager:'admin',cashier:'counter',kitchen:'kitchen'})[d.user.role]||'counter';render();toast('Welcome, '+d.user.name);
  }catch(e){$('#lerr').textContent=e.message}}
 async function changePin(u){if($('#np').value!==$('#np2').value)return toast('PINs do not match');
  try{await api('/api/auth/change-pin',{method:'POST',body:{username:u,old_password:$('#p').value,new_password:$('#np').value}});
@@ -322,6 +322,7 @@ async function render(){
  $('#who').textContent=S.user?S.user.name+' · '+S.user.role:'';
  $('#logoutBtn').style.display=S.user?'':'none';
  const nav=$('#nav');const avail=VIEWS.filter(v=>v[2]());
+ if(S.user&&['login','home',undefined].includes(S.view)&&!S.table)S.view=({owner:'admin',manager:'admin',cashier:'counter',kitchen:'kitchen'})[S.user.role]||'counter';
  if(!S.view)S.view=new URLSearchParams(location.search).get('view')==='login'&&!S.user?'login':(S.table?'customer':(S.user?'counter':'home'));
  if(!S.user&&!['customer','login','status','home'].includes(S.view))S.view='home';
  nav.style.display=S.user?'flex':'none';
