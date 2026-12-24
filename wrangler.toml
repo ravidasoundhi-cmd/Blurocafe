@@ -20,3 +20,7 @@ crons = ["30 0 * * *"]
 # Custom domain — uncomment AFTER staging (workers.dev) is verified,
 # and remove the "Bluroa app order redirect" Redirect Rule at the same time.
 # routes = [{ pattern = "order.bluroacafe.com", custom_domain = true }]
+
+# PIN recovery mail (Cloudflare Email Sending; free to verified addresses)
+[[send_email]]
+name = "EMAIL"

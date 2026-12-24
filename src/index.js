@@ -13,6 +13,13 @@ async function settings(db){ const r = await db.prepare('SELECT key,value FROM s
   return Object.fromEntries(r.results.map(x=>[x.key,x.value])); }
 async function audit(db, actor, action, detail){ await db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES(?,?,?)').bind(actor||'system',action,String(detail||'').slice(0,500)).run(); }
 
+
+async function ensureRecovery(db){
+  await db.prepare(`CREATE TABLE IF NOT EXISTS password_resets(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+    expires_at TEXT NOT NULL, used INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')))`).run();
+  try{ await db.prepare('ALTER TABLE users ADD COLUMN email TEXT').run(); }catch(e){}
+}
+
 async function auth(req, db){
   const t = (req.headers.get('authorization')||'').replace('Bearer ','');
   if(!t) return null;
@@ -58,7 +65,7 @@ export default {
     if(!p.startsWith('/api/')) return err('not found',404);
     let body = {}; if(req.method !== 'GET'){ try{ body = await req.json(); }catch(e){} }
     const seg = p.split('/').filter(Boolean); // api,...
-    try{ return await route(req, db, url, seg, body); }
+    try{ return await route(req, db, url, seg, body, env); }
     catch(e){ return err('server error: '+e.message, 500); }
   }
 };
@@ -86,7 +93,7 @@ async function dailyCron(db){
     await db.prepare("INSERT INTO alerts(kind,message) VALUES('low_stock',?)").bind(`${i.name}: ${i.stock} ${i.unit} left`).run();
 }
 
-async function route(req, db, url, seg, b){
+async function route(req, db, url, seg, b, env){
   const m = req.method, q = url.searchParams;
   // ---- public ----
   if(seg[1]==='menu' && m==='GET'){
@@ -119,16 +126,54 @@ async function route(req, db, url, seg, b){
   }
   // ---- auth ----
 
-  if(seg[1]==='auth' && seg[2]==='reset-all-once' && m==='POST'){
-    if(await sha(b.key||'') !== 'd2133dca5b556bcc1535e6e90aaac41a12012e3a4c3672125611f1fd5dd85b37') return err('not found',404);
-    const resets=[['BluroaAdmin',b.owner],['manager',b.manager],['cashier',b.cashier],['kitchen',b.kitchen]];
-    if(resets.some(r=>!r[1]||String(r[1]).length<6)) return err('missing reset values');
-    for(const [un,pw] of resets){const u=await db.prepare('SELECT * FROM users WHERE username=?').bind(un).first();
-      if(!u) return err('user not found: '+un,404);
-      await db.prepare('UPDATE users SET pass_hash=?,must_change=1,failed=0,locked_until=NULL,active=1 WHERE id=?').bind(await sha(u.salt+':'+pw),u.id).run();}
-    await db.prepare('DELETE FROM sessions').run();
-    await audit(db,'owner','pin_reset_all','one-time reset by owner request');
-    return json({ok:true});
+  if(seg[1]==='auth' && seg[2]==='forgot-pin' && m==='POST'){
+    // Always answer the same way so usernames cannot be probed.
+    const generic={ok:true,message:'If that login has a recovery email linked, a reset link has been sent to it.'};
+    try{
+      await ensureRecovery(db);
+      const u=await db.prepare('SELECT * FROM users WHERE username=? AND active=1').bind(b.username||'').first();
+      if(!u) return json(generic);
+      const st=await settings(db);
+      const to=(u.email||st.recovery_email||'').trim();
+      if(!to || !env || !env.EMAIL){
+        await db.prepare("INSERT INTO alerts(kind,message) VALUES('pin_recovery',?)")
+          .bind('PIN recovery requested for '+u.username+' but no recovery email / mail sending is set up yet').run();
+        return json(generic);
+      }
+      const recent=await db.prepare("SELECT COUNT(*) n FROM password_resets WHERE user_id=? AND created_at>datetime('now','-1 hour')").bind(u.id).first();
+      if(recent && recent.n>=3) return json(generic);
+      await db.prepare('UPDATE password_resets SET used=1 WHERE user_id=? AND used=0').bind(u.id).run();
+      const tok=token()+token();
+      await db.prepare("INSERT INTO password_resets(token_hash,user_id,expires_at) VALUES(?,?,datetime('now','+30 minutes'))")
+        .bind(await sha(tok),u.id).run();
+      const link='https://order.bluroacafe.com/?reset='+tok;
+      const from=(st.recovery_from||'noreply@bluroacafe.com').trim();
+      await env.EMAIL.send({to,from:{email:from,name:'Bluroa Café'},
+        subject:'Bluroa Café app — reset your PIN ('+u.username+')',
+        text:'A PIN reset was requested for the Bluroa Café app login "'+u.username+'".\n\nSet a new PIN here (link works once, for 30 minutes):\n'+link+'\n\nIf you did not request this, ignore this email — your PIN stays unchanged.',
+        html:'<p>A PIN reset was requested for the Bluroa Café app login <b>'+u.username+'</b>.</p><p><a href="'+link+'">Set a new PIN</a> — the link works once, for 30 minutes.</p><p>If you did not request this, ignore this email — your PIN stays unchanged.</p>'});
+      await audit(db,u.username,'pin_recovery_mail','reset link sent to linked recovery email');
+    }catch(e){
+      try{ await db.prepare("INSERT INTO alerts(kind,message) VALUES('pin_recovery',?)")
+        .bind('PIN recovery mail failed: '+(e.code||'')+' '+e.message).run(); }catch(_){}
+    }
+    return json(generic);
+  }
+  if(seg[1]==='auth' && seg[2]==='reset-pin' && m==='POST'){
+    if(!b.token || !b.new_password || String(b.new_password).length<4) return err('new PIN too short');
+    await ensureRecovery(db);
+    const r=await db.prepare('SELECT * FROM password_resets WHERE token_hash=? AND used=0 AND expires_at>datetime(\'now\')')
+      .bind(await sha(b.token)).first();
+    if(!r) return err('reset link is invalid or expired — request a new one',400);
+    const u=await db.prepare('SELECT * FROM users WHERE id=? AND active=1').bind(r.user_id).first();
+    if(!u) return err('reset link is invalid or expired — request a new one',400);
+    await db.batch([
+      db.prepare('UPDATE users SET pass_hash=?,must_change=0,failed=0,locked_until=NULL WHERE id=?')
+        .bind(await sha(u.salt+':'+b.new_password),u.id),
+      db.prepare('UPDATE password_resets SET used=1 WHERE token_hash=?').bind(r.token_hash),
+      db.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id)]);
+    await audit(db,u.username,'pin_reset_mail','PIN reset via emailed link');
+    return json({ok:true,username:u.username});
   }
   if(seg[1]==='auth' && seg[2]==='login' && m==='POST'){
     const u = await db.prepare('SELECT * FROM users WHERE username=? AND active=1').bind(b.username||'').first();
@@ -347,8 +392,8 @@ async function route(req, db, url, seg, b){
       if(stmts.length) await db.batch(stmts);
       await audit(db,user.username,'settings_edit',Object.keys(b.settings||{}).join(',')); return json({ok:true}); }
     if(seg[2]==='users'){ if(user.role!=='owner') return err('owner only',403);
-      if(m==='GET') return json({users:(await db.prepare('SELECT id,username,display_name,role,must_change,active FROM users').all()).results,
-        rights:(await db.prepare('SELECT * FROM role_rights').all()).results, modules:MODULES});
+      if(m==='GET'){ await ensureRecovery(db); return json({users:(await db.prepare('SELECT id,username,display_name,role,must_change,active,email FROM users').all()).results,
+        rights:(await db.prepare('SELECT * FROM role_rights').all()).results, modules:MODULES}); }
       if(m==='POST' && seg[3]==='rights'){ const stmts=[];
         for(const r of (b.rights||[])){ if(r.role==='owner') continue;
           stmts.push(db.prepare('INSERT OR REPLACE INTO role_rights VALUES(?,?,?)').bind(r.role,r.module,+r.level)); }
@@ -356,12 +401,12 @@ async function route(req, db, url, seg, b){
         await audit(db,user.username,'rights_edit',JSON.stringify(b.rights).slice(0,300)); return json({ok:true}); }
       if(m==='POST'){ // create/update/reset
         if(b.reset_pin){ const u = await db.prepare('SELECT * FROM users WHERE id=?').bind(+b.id).first();
-          await db.prepare('UPDATE users SET pass_hash=?,must_change=1 WHERE id=?').bind(await sha(u.salt+':'+b.reset_pin),u.id).run();
+          await db.prepare('UPDATE users SET pass_hash=?,must_change=1,failed=0,locked_until=NULL,active=1 WHERE id=?').bind(await sha(u.salt+':'+b.reset_pin),u.id).run();
           await audit(db,user.username,'pin_reset',u.username); return json({ok:true}); }
         if(b.id){ const owners = await db.prepare("SELECT COUNT(*) n FROM users WHERE role='owner' AND active=1").first();
           const cur = await db.prepare('SELECT role FROM users WHERE id=?').bind(+b.id).first();
           if(cur.role==='owner' && (b.role!=='owner'||b.active===0) && owners.n<=1) return err('cannot remove last owner');
-          await db.prepare('UPDATE users SET display_name=?,role=?,active=? WHERE id=?').bind(b.display_name,b.role,b.active===0?0:1,+b.id).run();
+          await ensureRecovery(db); await db.prepare('UPDATE users SET display_name=?,role=?,active=?,email=COALESCE(?,email) WHERE id=?').bind(b.display_name,b.role,b.active===0?0:1,(b.email===undefined?null:b.email),+b.id).run();
         } else { const salt='bluroa-'+b.username;
           await db.prepare('INSERT INTO users(username,display_name,role,salt,pass_hash,must_change) VALUES(?,?,?,?,?,1)')
             .bind(b.username,b.display_name,b.role,salt,await sha(salt+':'+(b.pin||'1234'))).run(); }

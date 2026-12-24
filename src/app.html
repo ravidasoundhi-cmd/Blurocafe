@@ -122,6 +122,7 @@ function roleLogin(u){S.prefill=u;go('login')}
 function loginView(){$('#app').innerHTML=`<div class="card" style="max-width:440px;margin:30px auto"><h2>Staff Login</h2>
  <label>Username</label><input id="u" placeholder="e.g. cashier" value="${esc(S.prefill||'')}"><label>PIN / Password</label><input id="p" type="password">
  <button class="gold" style="width:100%" onclick="login()">Login</button><p class="err" id="lerr"></p>
+ <button class="ghost" style="width:100%" onclick="forgotPin()">Forgot PIN? Email me a reset link</button>
  <hr><button class="ghost" style="width:100%" onclick="go('home')">← All login options</button></div>`}
 async function login(){try{const d=await api('/api/auth/login',{method:'POST',body:{username:$('#u').value.trim(),password:$('#p').value}});
  if(d.must_change){modal(`<h2>Set your own PIN</h2><p class="mut">First login — choose a new PIN (min 4 digits).</p>
@@ -129,6 +130,17 @@ async function login(){try{const d=await api('/api/auth/login',{method:'POST',bo
  <button class="gold" onclick="changePin('${esc(d.username)}')">Save PIN</button>`);return}
  S.token=d.token;S.user=d.user;S.rights=d.rights;localStorage.setItem('bluroa_token',S.token);armAutoLock();S.view=({owner:'admin',manager:'admin',cashier:'counter',kitchen:'kitchen'})[d.user.role]||'counter';render();toast('Welcome, '+d.user.name);
  }catch(e){$('#lerr').textContent=e.message}}
+async function forgotPin(){const u=$('#u').value.trim();if(!u)return toast('Enter your username first');
+ try{const d=await api('/api/auth/forgot-pin',{method:'POST',body:{username:u}});toast(d.message)}catch(e){toast(e.message)}}
+function resetView(){const tok=new URLSearchParams(location.search).get('reset');
+ $('#app').innerHTML=`<div class="card" style="max-width:440px;margin:30px auto"><h2>Set a new PIN</h2>
+ <p class="mut">Choose a new PIN / password for your Bluroa login (min 4 characters; owner: use a strong password).</p>
+ <label>New PIN / Password</label><input id="rp1" type="password"><label>Repeat</label><input id="rp2" type="password">
+ <button class="gold" style="width:100%" onclick="submitReset()">Save new PIN</button><p class="err" id="rerr"></p></div>`}
+async function submitReset(){if($('#rp1').value!==$('#rp2').value)return $('#rerr').textContent='PINs do not match';
+ try{const d=await api('/api/auth/reset-pin',{method:'POST',body:{token:new URLSearchParams(location.search).get('reset'),new_password:$('#rp1').value}});
+  history.replaceState({},'',location.pathname);S.prefill=d.username;go('login');toast('PIN reset — login with your new PIN')}
+ catch(e){$('#rerr').textContent=e.message}}
 async function changePin(u){if($('#np').value!==$('#np2').value)return toast('PINs do not match');
  try{await api('/api/auth/change-pin',{method:'POST',body:{username:u,old_password:$('#p').value,new_password:$('#np').value}});
  closeModal();toast('PIN set — login with your new PIN');$('#p').value=''}catch(e){toast(e.message)}}
@@ -278,10 +290,12 @@ async function saveItem(id){await api('/api/admin/menu',{method:'POST',body:{id:
 
 async function usersView(){const d=await api('/api/admin/users');const roles=['manager','cashier','kitchen'];
  const lvl=(r,m)=>{const x=d.rights.find(y=>y.role===r&&y.module===m);return x?x.level:0};
- $('#app').innerHTML=`<h2>Users & Access Rights</h2><div class="card"><table><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr>
+ $('#app').innerHTML=`<h2>Users & Access Rights</h2><div class="card"><table><tr><th>User</th><th>Role</th><th>Recovery email</th><th>Status</th><th></th></tr>
  ${d.users.map(u=>`<tr><td>${esc(u.username)}<div class="mut">${esc(u.display_name||'')}</div></td><td>${u.role}</td>
+ <td><input id="em-${u.id}" value="${esc(u.email||'')}" placeholder="email for PIN reset" style="margin:0"></td>
  <td>${u.active?(u.must_change?'starter PIN':'active'):'disabled'}</td>
- <td><button class="ghost sm" onclick="resetPin(${u.id})">Reset PIN</button>
+ <td><button class="ghost sm" onclick="saveUserEmail(${u.id},'${esc(u.display_name||'')}','${u.role}',${u.active?1:0})">Save email</button>
+ <button class="ghost sm" onclick="resetPin(${u.id})">Reset PIN</button>
  ${u.role!=='owner'?`<button class="ghost sm" onclick="toggleUser(${u.id},'${esc(u.display_name||'')}','${u.role}',${u.active?0:1})">${u.active?'Disable':'Enable'}</button>`:''}</td></tr>`).join('')}</table>
  <div class="row"><input id="nu" placeholder="username"><input id="nn" placeholder="display name">
  <select id="nr">${roles.map(r=>`<option>${r}</option>`).join('')}</select><input id="npin" placeholder="starter PIN">
@@ -297,6 +311,7 @@ async function saveRights(){const rights=[...document.querySelectorAll('select[d
 async function addUser(){await api('/api/admin/users',{method:'POST',body:{username:$('#nu').value,display_name:$('#nn').value,role:$('#nr').value,pin:$('#npin').value||'1234'}});render()}
 async function resetPin(id){const p=prompt('New starter PIN (user must change on login):');if(!p)return;
  await api('/api/admin/users',{method:'POST',body:{id,reset_pin:p}});toast('PIN reset')}
+async function saveUserEmail(id,name,role,active){await api('/api/admin/users',{method:'POST',body:{id,display_name:name,role,active,email:document.getElementById('em-'+id).value.trim()}});toast('Recovery email saved')}
 async function toggleUser(id,name,role,active){await api('/api/admin/users',{method:'POST',body:{id,display_name:name,role,active}});render()}
 
 async function settingsView(){const d=await api('/api/admin/settings');const s=d.settings;
@@ -305,6 +320,7 @@ async function settingsView(){const d=await api('/api/admin/settings');const s=d
  <div class="row">${f('address','Address')}${f('phone','Phone')}${f('whatsapp','WhatsApp')}</div>
  <div class="row">${f('hours','Opening hours')}${f('banner','Home banner')}${f('offer_text','Offer text')}</div>
  <div class="row">${f('event_text','Event text')}${f('google_review_url','Google review link')}${f('base_url','Base URL (QR)')}</div>
+ <div class="row">${f('recovery_email','PIN recovery email (all logins, unless a user has their own)')}${f('recovery_from','Recovery mail from address')}</div>
  <div class="row">${f('gst_percent','GST %')}${f('tab_limit','Tab limit ₹')}${f('auto_lock_mins','Auto-lock mins')}</div>
  <div class="row">${f('loyalty_earn_per_rupees','₹ per point earned')}${f('loyalty_point_value','₹ value per point')}
  ${f('loyalty_min_redeem','Min points to redeem')}${f('loyalty_expiry_months','Points expiry (months)')}</div>
@@ -314,7 +330,7 @@ async function settingsView(){const d=await api('/api/admin/settings');const s=d
  <li>Enter opening stock (Inventory → Adjust → Purchase)</li><li>Test: table order → kitchen accept/start/ready → bill & pay → points credited</li>
  <li>Print table QR codes, attach custom domain, remove redirect rule</li>
  <li>Payment gateway (Razorpay/Cashfree) + WhatsApp provider — connect when accounts approved</li></ol></div>`;
- window._setKeys=Object.keys(s)}
+ window._setKeys=[...new Set([...Object.keys(s),'recovery_email','recovery_from'])] }
 async function saveSettings(){const settings={};window._setKeys.forEach(k=>{const e=document.getElementById('set-'+k);if(e)settings[k]=e.value});
  await api('/api/admin/settings',{method:'POST',body:{settings}});toast('Settings saved');loadMenu()}
 
@@ -341,14 +357,16 @@ async function render(){
  $('#logoutBtn').style.display=S.user?'':'none';$('#pinBtn').style.display=S.user?'':'none';
  const nav=$('#nav');const avail=VIEWS.filter(v=>v[2]());
  if(S.user&&['login','home',undefined].includes(S.view)&&!S.table)S.view=({owner:'admin',manager:'admin',cashier:'counter',kitchen:'kitchen'})[S.user.role]||'counter';
+ if(new URLSearchParams(location.search).get('reset'))S.view='reset';
  if(!S.view)S.view=new URLSearchParams(location.search).get('view')==='login'&&!S.user?'login':(S.table?'customer':(S.user?'counter':'home'));
- if(!S.user&&!['customer','login','status','home'].includes(S.view))S.view='home';
+ if(!S.user&&!['customer','login','status','home','reset'].includes(S.view))S.view='home';
  nav.style.display=S.user?'flex':'none';
  nav.innerHTML=avail.map(v=>`<button class="${S.view===v[0]?'on':''}" onclick="go('${v[0]}')">${v[1]}</button>`).join('')
    +(S.user?'':'');
  try{
   if(S.view==='home')homeView();
   else if(S.view==='login')loginView();
+  else if(S.view==='reset')resetView();
   else if(S.view==='customer'){if(!S.menu)await loadMenu();customerView()}
   else if(S.view==='counter')await ordersView(null);
   else if(S.view==='kitchen')await ordersView('all');
