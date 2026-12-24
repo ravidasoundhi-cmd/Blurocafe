@@ -223,7 +223,15 @@ async function leaveDecide(id,s){await api('/api/staff/leave-decide',{method:'PO
 
 /* ---------- admin ---------- */
 async function adminView(){const d=await api('/api/admin/dashboard');
- $('#app').innerHTML=`<h2>Owner Dashboard</h2><div class="grid">
+ $('#app').innerHTML=`<h2>${S.user.role==='owner'?'👑 Owner Admin':'🧑‍💼 Manager Dashboard'}</h2>
+ ${S.user.role==='owner'?`<div class="card"><h3>Owner controls</h3><div class="row">
+ <button class="gold" onclick="go('users')">Users & Rights</button>
+ <button class="gold" onclick="go('menuadmin')">Menu & Content Editor</button>
+ <button class="gold" onclick="go('settings')">Settings</button>
+ <button class="gold" onclick="go('qr')">Table QR Codes</button>
+ <button class="ghost" onclick="go('counter')">Counter & Billing</button>
+ <button class="ghost" onclick="go('inventory')">Inventory</button></div></div>`:''}
+ <div class="grid">
  <div class="card"><div class="mut">Today revenue</div><h2>${rs(d.today.rev)}</h2><div class="mut">${d.today.n} paid orders</div></div>
  <div class="card"><div class="mut">Customers</div><h2>${d.loyalty.cust}</h2><div class="mut">${d.loyalty.pts} points outstanding</div></div>
  <div class="card"><div class="mut">Alerts</div>${d.alerts.map(a=>'<div>⚠️ '+esc(a.message)+'</div>').join('')||'<p class="mut">None</p>'}</div></div>
